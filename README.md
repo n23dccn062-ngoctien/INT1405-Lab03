@@ -12,6 +12,8 @@
 | Email | n23dccn062@student.ptithcm.edu.vn |
 | Giảng viên | Lê Hà Thanh |
 
+**[Bài làm Assessment cuối Lecture 03](Cau_hoi_Lecture03.md)**
+
 ## 1. Đề bài chương 3
 
 **Lecture 03: Time & Synchronization** (slide 52–54, *Programming Lab — Logical Clock Simulator*). Xây dựng bộ mô phỏng đồng hồ logic với 3 tiến trình chạy song song (`P0`, `P1`, `P2`) giao tiếp thông qua hàng đợi an toàn luồng (thread-safe queues):
