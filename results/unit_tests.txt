@@ -1,0 +1,14 @@
+test_causal_receive_no_conflict (test_lab03.LogicalClockMechanicsTest.test_causal_receive_no_conflict) ... ok
+test_empty_inbox_returns_none (test_lab03.LogicalClockMechanicsTest.test_empty_inbox_returns_none) ... ok
+test_invalid_send_target (test_lab03.LogicalClockMechanicsTest.test_invalid_send_target) ... ok
+test_lamport_max_and_vector_merge (test_lab03.LogicalClockMechanicsTest.test_lamport_max_and_vector_merge) ... ok
+test_local_and_send_increment (test_lab03.LogicalClockMechanicsTest.test_local_and_send_increment) ... ok
+test_concurrent_random_simulation_delivers_all_messages (test_lab03.SimulatorIntegrationTest.test_concurrent_random_simulation_delivers_all_messages) ... ok
+test_deterministic_scenario_and_log_format (test_lab03.SimulatorIntegrationTest.test_deterministic_scenario_and_log_format) ... ok
+test_concurrency_operator (test_lab03.VectorComparisonTest.test_concurrency_operator) ... ok
+test_less_or_equal_and_equal (test_lab03.VectorComparisonTest.test_less_or_equal_and_equal) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.185s
+
+OK
