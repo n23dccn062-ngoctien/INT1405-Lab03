@@ -82,10 +82,10 @@ class ProcessNode:
             vector=tuple(self.vector),
             payload=payload,
         )
-        self.inboxes[target_pid].put(msg)
         self._emit(
             f"[{self.name}] SEND MSG to P{target_pid}   | Lamport: {self.lamport:<2} | Vector: {format_vec(self.vector)}"
         )
+        self.inboxes[target_pid].put(msg)
         return msg
 
     def receive_event(self, timeout=0.05):
@@ -184,8 +184,8 @@ class LogicalClockSimulator:
                             node.local_event()
                 time.sleep(rng.uniform(*delay_range))
 
-            # Đồng bộ ngắn để nhận nốt các thông điệp đang trên đường truyền.
-            time.sleep(0.06)
+            # Sau hàng rào, mọi luồng đã gửi xong nên có thể vét hết inbox.
+            barrier.wait()
             node.drain_inbox()
 
         threads = [
@@ -202,7 +202,7 @@ class LogicalClockSimulator:
         return self.summary()
 
     def run_deterministic_scenario(self):
-        """Kịch bản chuẩn minh họa tuần tự nhân quả và xung đột đồng thời [0,0,1] || [2,1,0]."""
+        """Kịch bản chuẩn minh họa tuần tự nhân quả và xung đột đồng thời [0,0,1] || [2,2,0]."""
         stop_event = threading.Event()
         logger = threading.Thread(target=self._drain_output_loop, args=(stop_event,))
         logger.start()

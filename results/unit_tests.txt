@@ -4,11 +4,12 @@ test_invalid_send_target (test_lab03.LogicalClockMechanicsTest.test_invalid_send
 test_lamport_max_and_vector_merge (test_lab03.LogicalClockMechanicsTest.test_lamport_max_and_vector_merge) ... ok
 test_local_and_send_increment (test_lab03.LogicalClockMechanicsTest.test_local_and_send_increment) ... ok
 test_concurrent_random_simulation_delivers_all_messages (test_lab03.SimulatorIntegrationTest.test_concurrent_random_simulation_delivers_all_messages) ... ok
+test_delivery_after_last_sender_finishes (test_lab03.SimulatorIntegrationTest.test_delivery_after_last_sender_finishes) ... ok
 test_deterministic_scenario_and_log_format (test_lab03.SimulatorIntegrationTest.test_deterministic_scenario_and_log_format) ... ok
 test_concurrency_operator (test_lab03.VectorComparisonTest.test_concurrency_operator) ... ok
 test_less_or_equal_and_equal (test_lab03.VectorComparisonTest.test_less_or_equal_and_equal) ... ok
 
 ----------------------------------------------------------------------
-Ran 9 tests in 0.185s
+Ran 10 tests in 0.735s
 
 OK

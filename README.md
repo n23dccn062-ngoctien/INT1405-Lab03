@@ -34,7 +34,7 @@
 
 ### Diễn giải và mục tiêu
 
-Bài thực hành mô phỏng thứ tự nhân quả của các sự kiện trong hệ thống phân tán không có đồng hồ vật lý chung. Ba tiến trình `P0`, `P1`, `P2` chạy trên ba luồng độc lập, trao đổi thông điệp kèm cả timestamp Lamport và Vector thông qua các hàng đợi `queue.Queue`. Mục tiêu là kiểm chứng cách đồng hồ Lamport tạo thứ tự toàn phần yếu, cách Vector Clock lưu lịch sử nhân quả chính xác và phát hiện xung đột đồng thời khi hai tiến trình xử lý độc lập nhau.
+Bài thực hành mô phỏng thứ tự nhân quả của các sự kiện trong hệ thống phân tán không có đồng hồ vật lý chung. Ba tiến trình `P0`, `P1`, `P2` chạy trên ba luồng độc lập, trao đổi thông điệp kèm cả timestamp Lamport và Vector thông qua các hàng đợi `queue.Queue`. Mục tiêu là kiểm chứng cách đồng hồ Lamport bảo toàn chiều nhân quả, cách Vector Clock lưu lịch sử nhân quả chính xác và phát hiện xung đột đồng thời khi hai tiến trình xử lý độc lập nhau.
 
 ## 3. Cơ sở lý thuyết
 
@@ -100,12 +100,14 @@ sequenceDiagram
    - Đánh giá `is_concurrent(local_before, msg.vector)`; nếu đúng thì ghi log dạng `[P2] CONFLICT DETECTED with P1! Vector [0,0,1] || [2,2,0]`.
    - Cập nhật `lamport = max(lamport, msg.lamport) + 1`, gộp `vector[k] = max(vector[k], msg.vector[k])` cho `k = 0..2`, rồi tăng `vector[i] += 1`.
 
+Hai sự kiện ở hai tiến trình có thể trùng giá trị Lamport. Nếu cần sắp toàn bộ sự kiện, có thể dùng cặp `(Lamport, pid)` để phân xử trường hợp trùng. Thứ tự đó không chứng minh hai sự kiện có quan hệ nhân quả.
+
 Việc so sánh `local_before` với `msg.vector` trước khi gộp là bắt buộc vì sau khi gộp, vector của nút nhận luôn lớn hơn vector trong thông điệp gửi đến.
 
 ## 6. Công nghệ sử dụng
 
 - **Python 3.10+ (thư viện chuẩn):** `threading`, `queue`, `dataclasses`, `random`, `time`, `unittest`.
-- **GitHub Actions:** Kiểm thử tự động trên macOS qua `.github/workflows/macos.yml`.
+- **GitHub Actions:** Chạy demo và unittest với Python 3.12 trên Ubuntu qua `.github/workflows/macos.yml`.
 
 ## 7. Cấu trúc thư mục
 
@@ -113,11 +115,11 @@ Việc so sánh `local_before` với `msg.vector` trước khi gộp là bắt b
 INT1405-Lab03/
 ├── simulator.py             # ProcessNode, LogicalClockSimulator và hàm so sánh vector
 ├── demo.py                  # Chạy kịch bản tuần tự và mô phỏng 3 luồng song song
-├── test_lab03.py            # 9 kiểm thử đơn vị và tích hợp đa luồng
+├── test_lab03.py            # 10 kiểm thử đơn vị và tích hợp đa luồng
 ├── results/
 │   ├── demo_trace.txt       # Nhật ký sự kiện đầy đủ của cả 2 kịch bản
-│   └── unit_tests.txt       # Nhật ký chạy 9 kiểm thử
-├── screenshots/             # 3 ảnh chụp màn hình nền đen chữ trắng
+│   └── unit_tests.txt       # Nhật ký chạy 10 kiểm thử
+├── screenshots/             # 4 ảnh chụp kết quả trong terminal
 ├── Cau_hoi_lecture03.pdf    # Bài làm Assessment cuối Lecture 03
 ├── .github/workflows/macos.yml
 └── README.md
@@ -151,9 +153,17 @@ cd INT1405-Lab03
 
 ### Kịch bản 2. Mô phỏng 3 luồng chạy song song
 
-Ba luồng `P0`, `P1`, `P2` xuất phát đồng thời qua `threading.Barrier` (`seed=42`, 7 bước mỗi luồng). Kết thúc quá trình chạy: tổng số gói gửi là `6` (`P0: 3`, `P1: 2`, `P2: 1`) và tổng số gói nhận là `6` (`P0: 1`, `P1: 2`, `P2: 3`), không mất gói tin và phát hiện được `4` xung đột đồng thời (`P0: 1`, `P1: 1`, `P2: 2`). Nhật ký chi tiết lưu tại [demo_trace.txt](results/demo_trace.txt).
+Ba luồng `P0`, `P1`, `P2` xuất phát đồng thời qua `threading.Barrier` (`seed=42`, 7 bước mỗi luồng). Trong lần chạy đã lưu, tổng số gói gửi là `6` (`P0: 3`, `P1: 2`, `P2: 1`) và tổng số gói nhận là `6` (`P0: 1`, `P1: 2`, `P2: 3`), không mất gói tin và phát hiện được `4` xung đột đồng thời (`P0: 1`, `P1: 1`, `P2: 2`). Lịch thực thi do hệ điều hành quyết định nên số sự kiện có thể thay đổi dù giữ nguyên seed. Nhật ký chi tiết lưu tại [demo_trace.txt](results/demo_trace.txt).
 
 ![Kết quả mô phỏng đa luồng](screenshots/02_concurrent_simulation.png)
+
+### Khi nào cả ba luồng có thể dừng?
+
+Mỗi worker ghi sự kiện gửi vào hàng đợi log trước khi chuyển thông điệp cho bên nhận. Sau bước ngẫu nhiên cuối cùng, cả ba worker chờ nhau ở `Barrier` rồi mới vét inbox riêng. Vì lúc đó mọi thao tác gửi đã kết thúc, phép kiểm tra cuối demo có thể so sánh tổng số lần gửi, số lần nhận và số thông điệp còn chờ. Trong lần chạy lưu ở đây, kết quả là 6 gửi, 6 nhận và cả ba inbox rỗng.
+
+![Khi nào cả ba luồng có thể dừng?](screenshots/04_delivery_check.png)
+
+Các ảnh chụp terminal hiển thị từng đoạn của [nhật ký demo](results/demo_trace.txt) và [nhật ký kiểm thử](results/unit_tests.txt).
 
 ### Kết quả unittest
 
@@ -161,7 +171,7 @@ Ba luồng `P0`, `P1`, `P2` xuất phát đồng thời qua `threading.Barrier` 
 
 ## 11. Kiểm thử và xử lý ngoại lệ
 
-Bộ [9 kiểm thử](test_lab03.py) xác minh đầy đủ các quy tắc tính đồng hồ và tính toàn vẹn hàng đợi đa luồng ([log kiểm thử](results/unit_tests.txt) · [Workflow macOS](.github/workflows/macos.yml)):
+Bộ [10 kiểm thử](test_lab03.py) xác minh đầy đủ các quy tắc tính đồng hồ và tính toàn vẹn hàng đợi đa luồng ([log kiểm thử](results/unit_tests.txt) · [Workflow CI](.github/workflows/macos.yml)):
 
 | Mã | Nội dung kiểm thử | Mong đợi | Trạng thái |
 |---|---|---|---|
@@ -174,8 +184,9 @@ Bộ [9 kiểm thử](test_lab03.py) xác minh đầy đủ các quy tắc tính
 | TC07 | Đọc khi hàng đợi rỗng (quá thời gian chờ) | Trả `None`, không chặn vô hạn | Đạt |
 | TC08 | Kịch bản chuẩn xác nhận log `CONFLICT DETECTED` | Đúng vector cuối `[3,2,3]`, `[2,2,0]`, `[2,2,3]` và 1 xung đột | Đạt |
 | TC09 | Chạy tích hợp 3 luồng ngẫu nhiên (10 bước/luồng) | `total_sent == total_recv`, 3 inbox rỗng, `lamport >= vector[pid]` | Đạt |
+| TC10 | Kết thúc mô phỏng với bốn seed, 20 bước mỗi worker | Tổng gửi bằng tổng nhận và cả ba inbox rỗng ở mỗi lần chạy | Đạt |
 
-*Giới hạn mô phỏng:* Độ trễ truyền giữa các luồng được giả lập bằng `time.sleep` ngẫu nhiên trong khoảng nhỏ (`0.005–0.02s`) trên một tiến trình Python; luồng ghi log đọc tuần tự từ `output_queue` để các dòng in ra console không bị xen kẽ làm hỏng cấu trúc log.
+*Giới hạn mô phỏng:* Khoảng nghỉ giữa hai bước của một worker được tạo bằng `time.sleep` ngẫu nhiên trong khoảng nhỏ (`0.005–0.02s`) trên một tiến trình Python; luồng ghi log đọc tuần tự từ `output_queue` để các dòng in ra console không bị xen kẽ làm hỏng cấu trúc log.
 
 ## 12. Kết luận
 

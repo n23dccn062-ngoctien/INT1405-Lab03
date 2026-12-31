@@ -24,6 +24,13 @@ def demo():
     rand_stats = sim_rand.run_random_simulation(steps_per_thread=7, delay_range=(0.005, 0.02))
     print_summary("Scenario 2", rand_stats)
 
+    print("\n3. Delivery check after the final barrier")
+    sent = sum(node["send"] for node in rand_stats.values())
+    received = sum(node["recv"] for node in rand_stats.values())
+    pending = [inbox.qsize() for inbox in sim_rand.inboxes]
+    print(f"Messages sent={sent}, received={received}, pending per inbox={pending}")
+    assert sent == received and not any(pending)
+
 
 if __name__ == "__main__":
     demo()

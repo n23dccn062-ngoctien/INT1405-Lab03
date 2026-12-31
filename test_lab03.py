@@ -99,4 +99,15 @@ class SimulatorIntegrationTest(unittest.TestCase):
         for pid, node in enumerate(sim.nodes):
             self.assertGreaterEqual(node.lamport, node.vector[pid])
             self.assertGreater(sum(node.vector), 0)
-        self.assertTrue(any("CONFLICT DETECTED" in line for line in logs))
+        # Lịch chạy ngẫu nhiên có thể không tạo xung đột.
+        self.assertEqual(len([line for line in logs if "CONFLICT DETECTED" in line]),
+                         sum(node["conflicts"] for node in stats.values()))
+
+    def test_delivery_after_last_sender_finishes(self):
+        for seed in (1, 11, 21, 31):
+            with self.subTest(seed=seed):
+                sim = LogicalClockSimulator(seed=seed, log=lambda _: None)
+                stats = sim.run_random_simulation(20, (0, 0.002))
+                self.assertEqual(sum(s["send"] for s in stats.values()),
+                                 sum(s["recv"] for s in stats.values()))
+                self.assertTrue(all(q.empty() for q in sim.inboxes))

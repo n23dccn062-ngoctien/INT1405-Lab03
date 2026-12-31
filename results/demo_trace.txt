@@ -1,4 +1,4 @@
-﻿1. Deterministic Scenario (Causal Ordering & Concurrency Conflict)
+1. Deterministic Scenario (Causal Ordering & Concurrency Conflict)
 [P0] LOCAL EVENT      | Lamport: 1  | Vector: [1, 0, 0]
 [P0] SEND MSG to P1   | Lamport: 2  | Vector: [2, 0, 0]
 [P1] RECV MSG fr P0   | Lamport: 3  | Vector: [2, 1, 0]
@@ -47,3 +47,6 @@ P0 | Final Lamport= 9 | Final Vector=[7, 7, 2] | local=3 send=3 recv=1 conflicts
 P1 | Final Lamport= 8 | Final Vector=[1, 7, 2] | local=3 send=2 recv=2 conflicts=1
 P2 | Final Lamport=11 | Final Vector=[6, 3, 7] | local=3 send=1 recv=3 conflicts=2
 Total concurrency conflicts detected: 4
+
+3. Delivery check after the final barrier
+Messages sent=6, received=6, pending per inbox=[0, 0, 0]
