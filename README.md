@@ -12,7 +12,7 @@
 | Email | n23dccn062@student.ptithcm.edu.vn |
 | Giảng viên | Lê Hà Thanh |
 
-**[Bài làm Assessment cuối Lecture 03](Cau_hoi_Lecture03.md)**
+**[Bài làm Assessment cuối Lecture 03 (PDF)](Cau_hoi_lecture03.pdf)**
 
 ## 1. Đề bài chương 3
 
