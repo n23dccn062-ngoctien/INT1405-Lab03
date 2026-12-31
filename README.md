@@ -1,83 +1,182 @@
-# Lab 03 · Đồng hồ logic Lamport và Vector
+# BÀI TẬP 03 – LOGICAL CLOCK SIMULATOR (LAMPORT & VECTOR CLOCKS)
 
-| Thông tin | Nội dung |
+## 1. Thông tin chung
+
+| Mục | Thông tin |
 |---|---|
-| Trường | Học viện Công nghệ Bưu chính Viễn thông - Phân viện Thành phố Hồ Chí Minh |
+| Trường | Học viện Công nghệ Bưu chính Viễn thông – Phân viện Thành phố Hồ Chí Minh |
 | Khoa | Công nghệ Thông tin 2 |
-| Học phần | INT1405 Hệ thống Phân tán |
-| Nhóm học phần | Nhóm 2 |
-| Sinh viên | Trần Ngọc Tiến |
-| MSSV | N23DCCN062 |
+| Học phần | INT1405 – Hệ thống Phân tán (Nhóm 2) |
+| Giảng viên hướng dẫn | Lê Hà Thanh |
+| Họ và tên | Trần Ngọc Tiến |
+| Mã sinh viên | N23DCCN062 |
 | Lớp | D23CQCNPM01-N |
-| Email | n23dccn062@student.ptithcm.edu.vn |
-| Giảng viên | Lê Hà Thanh |
+| Email trường | n23dccn062@student.ptithcm.edu.vn |
 
 **[Bài làm Assessment cuối Lecture 03 (PDF)](Cau_hoi_lecture03.pdf)**
 
-## 1. Đề bài chương 3
+## 2. Mô tả bài tập
 
-Lecture 03, slide 52–54 (*Logical Clock Simulator*). Xây dựng chương trình mô phỏng 3 tiến trình chạy song song (`P0`, `P1`, `P2`) trao đổi thông điệp qua hàng đợi an toàn luồng, duy trì cả đồng hồ Lamport và đồng hồ Vector:
+### Đề bài gốc
 
-1. Mỗi luồng tự quản lý biến đếm Lamport và mảng Vector kích thước 3 riêng biệt, không dùng biến toàn cục dùng chung để giữ trạng thái đồng hồ.
-2. Thực hiện ngẫu nhiên ba loại sự kiện: sự kiện cục bộ, gửi thông điệp (kèm timestamp) và nhận thông điệp (lấy `max` và cập nhật lại đồng hồ).
-3. Phát hiện và ghi nhật ký khi có hai sự kiện xảy ra đồng thời (`||`) dựa trên so sánh Vector Clock.
+> Lecture 03, slide 52–54, *Programming Lab — Logical Clock Simulator*
+>
+> Architecture & Core Technical Task:
+> 3 concurrent thread processes (`P0`, `P1`, `P2`) communicating via thread-safe queues with Lamport & Vector clocks.
+>
+> Key Deliverables:
+> - Executable source code.
+> - Event execution log showing Lamport/Vector updates & conflicts.
+>
+> 1. Mỗi luồng tự duy trì thanh ghi đồng hồ cục bộ: bộ đếm vô hướng **Lamport** và mảng **Vector** kích thước 3.
+> 2. Mỗi luồng thực hiện ngẫu nhiên ba loại sự kiện: tính toán cục bộ, gửi thông điệp và nhận thông điệp qua hàng đợi an toàn luồng (tránh dùng biến nhớ toàn cục dùng chung).
+> 3. Phát hiện và ghi nhật ký tự động khi có hai sự kiện xảy ra đồng thời (`||`).
 
-## 2. Cài đặt và chạy thử
+### Diễn giải và mục tiêu
 
-Cài [Python 3.10 trở lên](https://www.python.org/downloads/). Chương trình chỉ dùng thư viện chuẩn (`threading`, `queue`, `dataclasses`, `random`, `time`).
+Bài thực hành mô phỏng thứ tự nhân quả của các sự kiện trong hệ thống phân tán không có đồng hồ vật lý chung. Ba tiến trình `P0`, `P1`, `P2` chạy trên ba luồng độc lập, trao đổi thông điệp kèm cả timestamp Lamport và Vector thông qua các hàng đợi `queue.Queue`. Mục tiêu là kiểm chứng cách đồng hồ Lamport tạo thứ tự toàn phần yếu, cách Vector Clock lưu lịch sử nhân quả chính xác và phát hiện xung đột đồng thời khi hai tiến trình xử lý độc lập nhau.
 
-```sh
-git clone https://github.com/n23dccn062-ngoctien/INT1405-Lab03.git
-cd INT1405-Lab03
-```
+## 3. Cơ sở lý thuyết
 
-| Mục đích | Windows | macOS và Linux |
-|---|---|---|
-| Chạy mô phỏng | `py demo.py` | `python3 demo.py` |
-| Chạy kiểm thử | `py -m unittest -v` | `python3 -m unittest -v` |
+| Khái niệm | Ý nghĩa trong bài |
+|---|---|
+| Lamport Logical Clock | Mỗi tiến trình giữ một số nguyên `L`. Khi tính toán/gửi: `L = L + 1`. Khi nhận tin mang `L_msg`: `L = max(L, L_msg) + 1`. |
+| Vector Clock (kích thước 3) | Mảng `[v0, v1, v2]` lưu số sự kiện gần nhất mà tiến trình biết từ `P0`, `P1`, `P2`. |
+| Quy tắc gộp Vector | Khi nhận tin mang `V_msg`: gộp từng thành phần `V[k] = max(V[k], V_msg[k])` rồi tự tăng `V[pid] += 1`. |
+| Quan hệ nhân quả (`->`) | `A < B` khi mọi thành phần của `A <= B` và có ít nhất một thành phần nhỏ hơn thực sự. |
+| Toán tử đồng thời (`\|\|`) | `A \|\| B` xảy ra khi không có vector nào nhỏ hơn hoặc bằng vector kia (`not (A <= B) and not (B <= A)`). |
+| Message-Passing Synchronization | Mỗi luồng giữ trạng thái đồng hồ riêng tư, chỉ giao tiếp qua hàng đợi an toàn luồng để mô phỏng đúng hệ phân tán. |
 
-## 3. Cách em tổ chức luồng và hàng đợi
+## 4. Thiết kế kiến trúc hệ thống
+
+### Kiến trúc luồng và hàng đợi
 
 ```mermaid
 flowchart TD
-    Q0["Hàng đợi P0"] --> P0["Luồng P0<br/>Lamport, Vector[3]"]
-    Q1["Hàng đợi P1"] --> P1["Luồng P1<br/>Lamport, Vector[3]"]
-    Q2["Hàng đợi P2"] --> P2["Luồng P2<br/>Lamport, Vector[3]"]
+    Q0["Inbox Queue P0"] --> P0["Worker P0<br/>Lamport, Vector[3]"]
+    Q1["Inbox Queue P1"] --> P1["Worker P1<br/>Lamport, Vector[3]"]
+    Q2["Inbox Queue P2"] --> P2["Worker P2<br/>Lamport, Vector[3]"]
     P0 -->|send_event| Q1
     P0 -->|send_event| Q2
     P1 -->|send_event| Q0
     P1 -->|send_event| Q2
     P2 -->|send_event| Q0
     P2 -->|send_event| Q1
-    P0 --> OUT["Hàng đợi log"]
+    P0 --> OUT["Output Queue Pipe"]
     P1 --> OUT
     P2 --> OUT
-    OUT --> LOG["Luồng in ra màn hình"]
+    OUT --> LOG["Logger Thread"]
 ```
 
-Trong [simulator.py](simulator.py), em tạo lớp `ProcessNode` đại diện cho từng tiến trình `P0`, `P1`, `P2`. Mỗi node chỉ giữ `lamport` và `vector` nội bộ, muốn gửi tin cho node khác phải đẩy đối tượng `Message` vào hàng đợi `inboxes[target_pid]` (`queue.Queue`). Toàn bộ dòng log cũng được đẩy qua `output_queue` để một luồng riêng lần lượt in ra console, tránh tình trạng các luồng in đè lên nhau.
+### Trình tự phát hiện xung đột tại nút nhận
 
-## 4. Quy tắc cập nhật đồng hồ và phát hiện đồng thời
+```mermaid
+sequenceDiagram
+    participant P0 as Worker P0
+    participant P1 as Worker P1
+    participant P2 as Worker P2
+    P0->>P0: local_event -> L=1, V=[1,0,0]
+    P0->>P1: SEND L=2, V=[2,0,0]
+    P1->>P1: RECV -> L=3, V=[2,1,0]
+    P2->>P2: local_event -> L=1, V=[0,0,1]
+    P1->>P2: SEND L=4, V=[2,2,0]
+    P2->>P2: Kiểm tra [0,0,1] || [2,2,0] -> Ghi CONFLICT DETECTED
+    P2->>P2: Merge -> L=5, V=[2,2,2]
+```
 
-- **Đồng hồ Lamport:** Khi có sự kiện cục bộ hoặc gửi tin, tiến trình tăng `lamport += 1`. Khi nhận tin mang `msg.lamport`, tiến trình tính `lamport = max(lamport, msg.lamport) + 1`.
-- **Đồng hồ Vector (mảng 3 phần tử):** Khi xử lý nội bộ hoặc gửi tin, tiến trình tự tăng `vector[pid] += 1`. Khi nhận tin mang `msg.vector`, trước hết em kiểm tra quan hệ giữa `vector` hiện tại (trước lúc gộp) với `msg.vector`; nếu không có vector nào nhỏ hơn hoặc bằng vector kia theo từng vị trí (`is_concurrent`), tiến trình ghi nhận xung đột đồng thời (`||`). Sau đó mới gộp `vector[k] = max(vector[k], msg.vector[k])` cho cả 3 vị trí rồi tăng `vector[pid] += 1`.
+| Thành phần | Mã nguồn | Trách nhiệm |
+|---|---|---|
+| Thông điệp | `simulator.py` (`Message`) | Đối tượng bất biến (`frozen dataclass`) chứa `sender`, `receiver`, `lamport`, `vector` và `payload`. |
+| Phép so sánh vector | `is_less_or_equal`, `is_concurrent`, `compare_vectors` | Xác định quan hệ `EQUAL`, `BEFORE`, `AFTER` hoặc `CONCURRENT` (`\|\|`). |
+| Tiến trình nút | `ProcessNode` | Lưu thanh ghi `lamport`, `vector` cục bộ và thực hiện `local_event`, `send_event`, `receive_event`, `process_message`. |
+| Bộ điều phối | `LogicalClockSimulator` | Khởi tạo 3 `inboxes`, `output_queue`, `threading.Barrier` cho chạy song song và luồng `Logger` riêng. |
 
-## 5. Kết quả chạy thử
+## 5. Quy tắc cập nhật và phát hiện xung đột
 
-Trong [demo.py](demo.py), em cho chạy hai phần liên tiếp (bản ghi đầy đủ ở [demo_trace.txt](results/demo_trace.txt)):
+1. **Sự kiện cục bộ (`local_event`):** Tiến trình `Pi` tăng `lamport += 1` và `vector[i] += 1`.
+2. **Sự kiện gửi (`send_event`):** Tăng `lamport += 1` và `vector[i] += 1`, đóng gói bản sao `tuple(vector)` vào `Message` và đưa vào `inboxes[target_pid]`.
+3. **Sự kiện nhận (`process_message`):**
+   - Lưu `local_before = list(self.vector)` trước khi gộp.
+   - Đánh giá `is_concurrent(local_before, msg.vector)`; nếu đúng thì ghi log dạng `[P2] CONFLICT DETECTED with P1! Vector [0,0,1] || [2,2,0]`.
+   - Cập nhật `lamport = max(lamport, msg.lamport) + 1`, gộp `vector[k] = max(vector[k], msg.vector[k])` cho `k = 0..2`, rồi tăng `vector[i] += 1`.
 
-1. **Kịch bản tuần tự:** `P0` chạy sự kiện cục bộ rồi gửi cho `P1`, trong lúc `P2` tự tăng cục bộ lên `[0, 0, 1]`. Khi `P1` gửi tiếp cho `P2` với vector `[2, 2, 0]`, `P2` nhận thấy `[0,0,1] || [2,2,0]` nên báo xung đột trước khi gộp thành `[2, 2, 2]`.
+Việc so sánh `local_before` với `msg.vector` trước khi gộp là bắt buộc vì sau khi gộp, vector của nút nhận luôn lớn hơn vector trong thông điệp gửi đến.
 
-![Kịch bản tuần tự và phát hiện xung đột](screenshots/01_deterministic_trace.png)
+## 6. Công nghệ sử dụng
 
-2. **Chạy 3 luồng song song:** Dùng `threading.Barrier` để 3 luồng xuất phát cùng lúc với `seed=42`, thực hiện 7 bước ngẫu nhiên mỗi luồng qua `queue.Queue`. Tổng cộng gửi 6 gói tin và nhận đủ cả 6 gói (`P0` nhận 1, `P1` nhận 2, `P2` nhận 3), phát hiện 4 xung đột đồng thời.
+- **Python 3.10+ (thư viện chuẩn):** `threading`, `queue`, `dataclasses`, `random`, `time`, `unittest`.
+- **GitHub Actions:** Kiểm thử tự động trên macOS qua `.github/workflows/macos.yml`.
 
-![Mô phỏng 3 luồng chạy song song](screenshots/02_concurrent_simulation.png)
+## 7. Cấu trúc thư mục
 
-## 6. Kiểm thử và giới hạn mô phỏng
+```text
+INT1405-Lab03/
+├── simulator.py             # ProcessNode, LogicalClockSimulator và hàm so sánh vector
+├── demo.py                  # Chạy kịch bản tuần tự và mô phỏng 3 luồng song song
+├── test_lab03.py            # 9 kiểm thử đơn vị và tích hợp đa luồng
+├── results/
+│   ├── demo_trace.txt       # Nhật ký sự kiện đầy đủ của cả 2 kịch bản
+│   └── unit_tests.txt       # Nhật ký chạy 9 kiểm thử
+├── screenshots/             # 3 ảnh chụp màn hình nền đen chữ trắng
+├── Cau_hoi_lecture03.pdf    # Bài làm Assessment cuối Lecture 03
+├── .github/workflows/macos.yml
+└── README.md
+```
 
-Em viết [9 kiểm thử](test_lab03.py) để kiểm tra phép so sánh vector (`EQUAL`, `BEFORE`, `AFTER`, `||`), quy tắc cộng và `max()` của Lamport, gộp từng phần tử Vector, nhận nhân quả không báo xung đột và kiểm tra không sót tin nhắn khi chạy đa luồng. Tất cả đều đạt khi chạy trên Windows ([unit_tests.txt](results/unit_tests.txt) · [Workflow macOS](.github/workflows/macos.yml)).
+## 8. Hướng dẫn cài đặt
+
+Cài đặt [Python 3.10 trở lên](https://www.python.org/downloads/). Chương trình chạy hoàn toàn bằng thư viện chuẩn, không cần cài thêm gói ngoài.
+
+```sh
+git clone https://github.com/n23dccn062-ngoctien/INT1405-Lab03.git
+cd INT1405-Lab03
+```
+
+## 9. Hướng dẫn chạy chương trình
+
+| Mục đích | Windows | macOS và Linux |
+|---|---|---|
+| Chạy mô phỏng | `py demo.py` | `python3 demo.py` |
+| Chạy kiểm thử | `py -m unittest -v` | `python3 -m unittest -v` |
+
+`demo.py` tự khởi chạy và thu dọn toàn bộ luồng worker cùng luồng ghi log trước khi kết thúc.
+
+## 10. Kết quả thực nghiệm
+
+### Kịch bản 1. Chuỗi tuần tự minh họa xung đột `[0,0,1] || [2,2,0]`
+
+`P0` thực hiện một sự kiện cục bộ rồi gửi cho `P1`, đưa vector của `P1` lên `[2, 1, 0]`. Trong lúc đó `P2` tự thực hiện một sự kiện cục bộ lên `[0, 0, 1]`. Khi `P1` gửi thông điệp `[2, 2, 0]` cho `P2`, `P2` phát hiện xung đột `[0,0,1] || [2,2,0]` trước khi gộp thành `[2, 2, 2]` (`Lamport = 5`), rồi gửi tiếp về `P0` kết thúc ở `Lamport = 7`, `Vector = [3, 2, 3]`.
+
+![Kết quả kịch bản tuần tự](screenshots/01_deterministic_trace.png)
+
+### Kịch bản 2. Mô phỏng 3 luồng chạy song song
+
+Ba luồng `P0`, `P1`, `P2` xuất phát đồng thời qua `threading.Barrier` (`seed=42`, 7 bước mỗi luồng). Kết thúc quá trình chạy: tổng số gói gửi là `6` (`P0: 3`, `P1: 2`, `P2: 1`) và tổng số gói nhận là `6` (`P0: 1`, `P1: 2`, `P2: 3`), không mất gói tin và phát hiện được `4` xung đột đồng thời (`P0: 1`, `P1: 1`, `P2: 2`). Nhật ký chi tiết lưu tại [demo_trace.txt](results/demo_trace.txt).
+
+![Kết quả mô phỏng đa luồng](screenshots/02_concurrent_simulation.png)
+
+### Kết quả unittest
 
 ![Kết quả kiểm thử](screenshots/03_unit_tests.png)
 
-Chương trình chạy mô phỏng trên 3 luồng trong bộ nhớ của một tiến trình Python nên độ trễ truyền tin được giả lập bằng `time.sleep` ngắn; phần chạy ngẫu nhiên cố định `seed=42` trong `demo.py` để dễ đối chiếu lại kết quả ở các lần chạy sau.
+## 11. Kiểm thử và xử lý ngoại lệ
+
+Bộ [9 kiểm thử](test_lab03.py) xác minh đầy đủ các quy tắc tính đồng hồ và tính toàn vẹn hàng đợi đa luồng ([log kiểm thử](results/unit_tests.txt) · [Workflow macOS](.github/workflows/macos.yml)):
+
+| Mã | Nội dung kiểm thử | Mong đợi | Trạng thái |
+|---|---|---|---|
+| TC01 | Kiểm tra `is_less_or_equal` và `compare_vectors` (`EQUAL`, `BEFORE`, `AFTER`) | Phân biệt chính xác cả 3 quan hệ | Đạt |
+| TC02 | Kiểm tra toán tử đồng thời `is_concurrent` (`\|\|`) | Đúng với `[0,0,1] \|\| [2,1,0]`, sai với cặp nhân quả/bằng nhau | Đạt |
+| TC03 | Tăng đồng hồ khi gọi `local_event` và `send_event` | `Lamport` và thành phần `Vector[pid]` tăng 1, đẩy vào inbox đích | Đạt |
+| TC04 | Gửi tin tới chính mình (`0 -> 0`) hoặc ID ngoài phạm vi (`3`) | Ném `ValueError` | Đạt |
+| TC05 | Quy tắc `max()` của Lamport và gộp vector khi `L_local > L_msg` | `L = max(2, 1) + 1 = 3`, `V = [1, 3, 0]` và báo xung đột | Đạt |
+| TC06 | Nhận thông điệp hoàn toàn nhân quả (`[0,0,0] <= [2,0,0]`) | Không báo xung đột, `V = [2, 1, 0]` | Đạt |
+| TC07 | Đọc khi hàng đợi rỗng (quá thời gian chờ) | Trả `None`, không chặn vô hạn | Đạt |
+| TC08 | Kịch bản chuẩn xác nhận log `CONFLICT DETECTED` | Đúng vector cuối `[3,2,3]`, `[2,2,0]`, `[2,2,3]` và 1 xung đột | Đạt |
+| TC09 | Chạy tích hợp 3 luồng ngẫu nhiên (10 bước/luồng) | `total_sent == total_recv`, 3 inbox rỗng, `lamport >= vector[pid]` | Đạt |
+
+*Giới hạn mô phỏng:* Độ trễ truyền giữa các luồng được giả lập bằng `time.sleep` ngẫu nhiên trong khoảng nhỏ (`0.005–0.02s`) trên một tiến trình Python; luồng ghi log đọc tuần tự từ `output_queue` để các dòng in ra console không bị xen kẽ làm hỏng cấu trúc log.
+
+## 12. Kết luận
+
+Thí nghiệm cho thấy Lamport Clock đảm bảo được chiều nhân quả (`a -> b` thì `L(a) < L(b)`), nhưng một mình bộ đếm vô hướng không phân biệt được hai sự kiện nào xảy ra độc lập. Vector Clock kích thước 3 lưu được lịch sử của cả ba tiến trình, giúp `ProcessNode` phát hiện chính xác các cặp vector không so sánh được (`||`) ngay tại thời điểm nhận thông điệp, đồng thời kiến trúc hàng đợi `queue.Queue` bảo đảm đồng bộ sạch sẽ giữa các luồng mà không cần khóa toàn cục cho biến đồng hồ.
