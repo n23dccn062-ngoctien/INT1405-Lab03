@@ -114,12 +114,12 @@ Việc so sánh `local_before` với `msg.vector` trước khi gộp là bắt b
 ```text
 INT1405-Lab03/
 ├── simulator.py             # ProcessNode, LogicalClockSimulator và hàm so sánh vector
-├── demo.py                  # Chạy kịch bản tuần tự và mô phỏng 3 luồng song song
+├── demo.py                  # Chạy 9 kịch bản mô phỏng đồng hồ Lamport và Vector
 ├── test_lab03.py            # 10 kiểm thử đơn vị và tích hợp đa luồng
 ├── results/
-│   ├── demo_trace.txt       # Nhật ký sự kiện đầy đủ của cả 2 kịch bản
+│   ├── demo_trace.txt       # Nhật ký sự kiện đầy đủ của demo.py
 │   └── unit_tests.txt       # Nhật ký chạy 10 kiểm thử
-├── screenshots/             # 4 ảnh chụp kết quả trong terminal
+├── screenshots/             # 6 ảnh chụp kết quả trong terminal
 ├── Cau_hoi_lecture03.pdf    # Bài làm Assessment cuối Lecture 03
 ├── .github/workflows/macos.yml
 └── README.md
@@ -153,7 +153,7 @@ cd INT1405-Lab03
 
 ### Kịch bản 2. Mô phỏng 3 luồng chạy song song
 
-Ba luồng `P0`, `P1`, `P2` xuất phát đồng thời qua `threading.Barrier` (`seed=42`, 7 bước mỗi luồng). Trong lần chạy đã lưu, tổng số gói gửi là `6` (`P0: 3`, `P1: 2`, `P2: 1`) và tổng số gói nhận là `6` (`P0: 1`, `P1: 2`, `P2: 3`), không mất gói tin và phát hiện được `4` xung đột đồng thời (`P0: 1`, `P1: 1`, `P2: 2`). Lịch thực thi do hệ điều hành quyết định nên số sự kiện có thể thay đổi dù giữ nguyên seed. Nhật ký chi tiết lưu tại [demo_trace.txt](results/demo_trace.txt).
+Ba luồng `P0`, `P1`, `P2` xuất phát đồng thời qua `threading.Barrier` (`seed=42`, 7 bước mỗi luồng). Trong lần chạy đã lưu, tổng số gói gửi là `6` (`P0: 4`, `P1: 1`, `P2: 1`) và tổng số gói nhận là `6` (`P0: 1`, `P1: 3`, `P2: 2`), không mất gói tin và phát hiện được `3` xung đột đồng thời (`P0: 1`, `P1: 1`, `P2: 1`). Lịch thực thi do hệ điều hành quyết định nên số sự kiện có thể thay đổi dù giữ nguyên seed. Nhật ký chi tiết lưu tại [demo_trace.txt](results/demo_trace.txt).
 
 ![Kết quả mô phỏng đa luồng](screenshots/02_concurrent_simulation.png)
 
@@ -164,6 +164,22 @@ Mỗi worker ghi sự kiện gửi vào hàng đợi log trước khi chuyển t
 ![Khi nào cả ba luồng có thể dừng?](screenshots/04_delivery_check.png)
 
 Các ảnh chụp terminal hiển thị từng đoạn của [nhật ký demo](results/demo_trace.txt) và [nhật ký kiểm thử](results/unit_tests.txt).
+
+### Kịch bản 4–6. Trùng Lamport, gói tin trễ và chuỗi nhân quả thuần túy
+
+- **Trùng giá trị Lamport nhưng đồng thời (`||`):** `P0` và `P1` cùng đạt `Lamport = 2` (`[2, 0, 0]` và `[0, 2, 0]`), `compare_vectors` trả về `CONCURRENT` (`concurrent=True`).
+- **Nhận gói tin trễ khi `L_local > L_msg`:** `P1` ở `L=5, [0, 5, 0]` nhận thông điệp `L=2, [2, 0, 0]` từ `P0`, báo xung đột trước khi cập nhật `L = max(5, 2) + 1 = 6` và `V = [2, 6, 0]`.
+- **Chuỗi nhân quả `P0 -> P1 -> P2 -> P0`:** cả ba bước đều trả quan hệ `BEFORE`, tổng số xung đột bằng `0`.
+
+![Trùng Lamport, gói tin trễ và chuỗi nhân quả](screenshots/05_edge_cases.png)
+
+### Kịch bản 7–9. Gửi chéo 3 chiều, kiểm tra ngoại lệ và nhiều seed
+
+- **Đồng thời 3 chiều:** `P0`, `P1`, `P2` cùng tạo sự kiện cục bộ rồi gửi chéo trước khi nhận, phát sinh đủ `3` xung đột (`P0=[3, 0, 2]`, `P1=[2, 3, 0]`, `P2=[0, 2, 3]`).
+- **Ngoại lệ và inbox rỗng:** gửi tới chính mình (`0`) hoặc ID ngoài phạm vi (`3`) ném `ValueError`; nhận từ inbox rỗng trả về `None` sau `0.01s`.
+- **Kiểm tra đa seed:** chạy 4 seed (`1, 7, 42, 99`), mỗi worker 20 bước; số gói gửi/nhận khớp nhau lần lượt `25/25`, `20/20`, `20/20`, `20/20`, không còn gói chờ (`pending=0`) và `lamport >= vector[pid]` đều đạt.
+
+![Gửi chéo 3 chiều, kiểm tra ngoại lệ và đa seed](screenshots/06_multiseed_checks.png)
 
 ### Kết quả unittest
 
